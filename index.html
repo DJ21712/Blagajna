@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10201a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blagajna">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Framarina and Blagajna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout concept: one ledger sheet on a quiet desk. Two tabs (Framarina, Blagajna) switch the sheet.
+   Typed values are in blue ballpoint ink on green accounting paper; the only loud element is the
+   register display that shows the cash balance. */
+:root{
+  --font-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --font-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-figure:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --bg:#eef2ef; --surface:#fafcfa; --sunken:#e5ebe7;
+  --ink:#14201a; --muted:#566860; --faint:#7d8d85;
+  --rule:#d0dad3; --rule-strong:#a7b8ae; --hover:rgba(35,66,184,.045);
+  --pen:#2342b8; --pen-ink:#ffffff; --pen-soft:#e2e8fa; --focus:#2342b8;
+  --in:#146445; --in-soft:#dcf1e6;
+  --out:#a92f28; --out-soft:#fae3e0; --out-ink:#ffffff;
+  --display-bg:#10201a; --display-fg:#b8f2d2; --display-dim:#86ae9b; --display-neg:#ffb4ab;
+  --radius:10px; --radius-sm:7px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1310; --surface:#131c18; --sunken:#0a100e;
+    --ink:#e4ede8; --muted:#92a69b; --faint:#6a7d73;
+    --rule:#23302a; --rule-strong:#3b4d43; --hover:rgba(163,182,255,.06);
+    --pen:#a3b6ff; --pen-ink:#0c1230; --pen-soft:#1a2347; --focus:#a3b6ff;
+    --in:#72dca9; --in-soft:#143023;
+    --out:#ff9c92; --out-soft:#3a1d1a; --out-ink:#3b0d09;
+    --display-bg:#060a08; --display-fg:#b8f2d2; --display-dim:#7fa893; --display-neg:#ffb4ab;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1310; --surface:#131c18; --sunken:#0a100e;
+  --ink:#e4ede8; --muted:#92a69b; --faint:#6a7d73;
+  --rule:#23302a; --rule-strong:#3b4d43; --hover:rgba(163,182,255,.06);
+  --pen:#a3b6ff; --pen-ink:#0c1230; --pen-soft:#1a2347; --focus:#a3b6ff;
+  --in:#72dca9; --in-soft:#143023;
+  --out:#ff9c92; --out-soft:#3a1d1a; --out-ink:#3b0d09;
+  --display-bg:#060a08; --display-fg:#b8f2d2; --display-dim:#7fa893; --display-neg:#ffb4ab;
+  color-scheme:dark;
+}
+
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100vh}
+body{
+  background:var(--bg); color:var(--ink);
+  font:400 15px/1.45 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 64px;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:980px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Header: tabs and save status. The platform adds Share and Comment after them. */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-block:18px 6px}
+.tabs{display:inline-flex;gap:2px;padding:4px;background:var(--sunken);border:1px solid var(--rule);border-radius:12px}
+.tab{border:0;background:transparent;padding:9px 18px;border-radius:9px;font:700 16px/1.2 var(--font-display);letter-spacing:-.01em;color:var(--muted)}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule-strong),0 1px 2px rgba(0,0,0,.1)}
+.status{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.status::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.status[data-s="saved"]::before{background:var(--in)}
+.status[data-s="saving"]::before,.status[data-s="loading"]::before{background:var(--pen)}
+.status[data-s="error"]{color:var(--out)}
+.status[data-s="error"]::before{background:var(--out)}
+
+/* Panel heading */
+.panel-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;padding-block:20px 18px}
+.panel-head h1{margin:0;font:700 clamp(32px,6vw,46px)/1.05 var(--font-display);letter-spacing:-.025em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0}
+.stats div{display:flex;flex-direction:column;gap:3px}
+.stats dt{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.stats dd{margin:0;font:500 22px/1.2 var(--font-figure);font-variant-numeric:tabular-nums}
+.stats .total{display:inline-block;border-bottom:3px double var(--ink);padding-bottom:2px}
+
+/* Ledger sheet and tables */
+.sheet{background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden}
+.grid{width:100%;border-collapse:collapse}
+.grid th{padding:11px 14px;background:var(--sunken);border-bottom:3px double var(--rule-strong);text-align:left;font:600 12px/1.2 var(--font-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.grid td{padding:5px 14px;border-top:1px solid var(--rule);vertical-align:middle}
+.grid tbody tr:first-child td{border-top:0}
+.grid th.r,.grid td.r{text-align:right}
+.members tbody tr:hover{background:var(--hover)}
+.c-num{width:56px;color:var(--muted);font:500 13px var(--font-figure);font-variant-numeric:tabular-nums}
+.c-amt{width:230px}
+.c-add{width:230px}
+
+/* Fields typed into the sheet */
+.fld{width:100%;min-width:0;height:40px;padding:0 10px;background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);color:var(--pen);font-weight:500}
+.fld:hover{border-color:var(--rule-strong)}
+.fld:focus,.fld:focus-visible{outline:none;border-color:var(--pen);background:var(--surface);box-shadow:0 0 0 3px var(--pen-soft)}
+.fld::placeholder,.inp::placeholder,.addin::placeholder{color:var(--faint);opacity:1;font-weight:400}
+.fld[aria-invalid="true"],.inp[aria-invalid="true"],.addin[aria-invalid="true"]{border-color:var(--out);box-shadow:0 0 0 3px var(--out-soft)}
+.fld[readonly]{cursor:default}
+.money{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.money .fld{max-width:150px;text-align:right;font:500 15px var(--font-figure);font-variant-numeric:tabular-nums}
+.money .inp{flex:1}
+.cur{color:var(--muted);font:500 14px var(--font-figure)}
+.add{display:flex;align-items:center;gap:6px;margin:0}
+.addin,.inp{min-width:0;height:36px;padding:0 10px;background:var(--sunken);border:1px solid var(--rule-strong);border-radius:var(--radius-sm);color:var(--ink)}
+.addin{flex:1;max-width:120px;text-align:right;font:500 14px var(--font-figure);font-variant-numeric:tabular-nums}
+.addin:focus,.inp:focus{outline:none;border-color:var(--pen);box-shadow:0 0 0 3px var(--pen-soft)}
+.btn{height:36px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:1px solid transparent;border-radius:var(--radius-sm);font:600 14px var(--font-body)}
+.btn.tint{background:var(--pen-soft);color:var(--pen)}
+.btn.tint:hover{background:var(--pen);color:var(--pen-ink)}
+.btn.solid{height:44px;padding:0 22px;font-size:15px;background:var(--pen);color:var(--pen-ink)}
+.btn.solid:hover{filter:brightness(1.1)}
+.btn:disabled,.fld:disabled,.inp:disabled{opacity:.55;cursor:not-allowed}
+@keyframes flash{from{background:var(--in-soft)}to{background:transparent}}
+.flash{animation:flash 1.2s ease-out}
+
+/* Blagajna: register display, totals, entry form, ledger */
+.register{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+.display{display:flex;flex-direction:column;gap:6px;padding:16px 20px;background:var(--display-bg);color:var(--display-fg);border:1px solid rgba(184,242,210,.14);border-radius:var(--radius);box-shadow:inset 0 -10px 24px rgba(0,0,0,.28)}
+.lbl{font:600 12px/1.2 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--display-dim)}
+.display output{font:500 clamp(28px,6vw,46px)/1.05 var(--font-figure);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}
+.display.neg output{color:var(--display-neg)}
+.mini{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:14px 16px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius)}
+.mini .lbl{color:var(--muted)}
+.mini b{font:500 20px/1.2 var(--font-figure);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mini.in b{color:var(--in)}
+.mini.out b{color:var(--out)}
+
+.entry{display:grid;grid-template-columns:auto minmax(0,1fr) 160px auto;gap:10px;align-items:center;margin:0;padding:12px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius)}
+.keys{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.keys input{position:absolute;opacity:0;pointer-events:none}
+.keys label{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 16px;background:var(--surface);border:2px solid var(--rule-strong);border-radius:var(--radius-sm);font:600 15px var(--font-body);white-space:nowrap;cursor:pointer;user-select:none}
+.keys label:hover{border-color:var(--muted)}
+#k-in:checked + label{background:var(--in-soft);border-color:var(--in);color:var(--in)}
+#k-out:checked + label{background:var(--out-soft);border-color:var(--out);color:var(--out)}
+.keys input:focus-visible + label{outline:2px solid var(--focus);outline-offset:2px}
+.inp{width:100%;height:44px;padding:0 12px;font-size:15px}
+.inp.num{text-align:right;font:500 15px var(--font-figure);font-variant-numeric:tabular-nums}
+.msg{min-height:22px;margin:8px 4px 0;color:var(--out);font-size:14px}
+.ledger-wrap{margin-top:10px}
+.ledger td.d{width:128px;white-space:nowrap;color:var(--muted);font:400 13px var(--font-figure)}
+.ledger td.desc{padding-block:12px;overflow-wrap:anywhere}
+.ledger td.ty{width:110px}
+.ledger td.amt{width:150px;text-align:right;white-space:nowrap;font:500 15px var(--font-figure);font-variant-numeric:tabular-nums}
+.ledger td.amt.in{color:var(--in)}
+.ledger td.amt.out{color:var(--out)}
+.ledger td.del{width:84px;text-align:right}
+.tag{display:inline-flex;padding:3px 10px;border-radius:999px;font:600 12px/1.4 var(--font-body);letter-spacing:.02em}
+.tag.in{background:var(--in-soft);color:var(--in)}
+.tag.out{background:var(--out-soft);color:var(--out)}
+.x{height:34px;padding:0 10px;background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);color:var(--muted);font:600 13px var(--font-body)}
+.x:hover{background:var(--out-soft);color:var(--out)}
+.x.confirm{background:var(--out);color:var(--out-ink)}
+.empty{padding:34px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;margin-bottom:4px;font:700 17px var(--font-display);color:var(--ink)}
+.count{margin:10px 4px 0;font-size:13px;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;max-width:min(92vw,460px);padding:10px 16px;background:var(--ink);color:var(--bg);border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.toast.err{background:var(--out);color:var(--out-ink)}
+.toast{display:flex;align-items:center;gap:14px}
+.toast-btn{flex:none;height:30px;padding:0 12px;background:transparent;border:1px solid currentColor;border-radius:6px;color:inherit;font:600 13px var(--font-body)}
+.toast-btn:hover{background:rgba(127,127,127,.28)}
+.mini small{font-size:12px;line-height:1.3;color:var(--muted)}
+
+@media (min-width:761px){
+  .members td.c-name{padding-left:3px}
+}
+@media (max-width:760px){
+  .tab{padding:9px 14px}
+  .status{margin-inline-start:0;flex-basis:100%;order:3}
+  .grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .grid,.grid tbody{display:block}
+  .grid td{padding:0;border:0}
+  .members tr{display:grid;grid-template-columns:26px minmax(0,5fr) minmax(0,7fr);grid-template-areas:"num name name" ". amt add";gap:8px 10px;align-items:center;padding:12px 14px;border-top:1px solid var(--rule)}
+  .members tr:first-child{border-top:0}
+  .c-num{grid-area:num;width:auto}
+  .c-name{grid-area:name}
+  .c-amt{grid-area:amt;width:auto}
+  .c-add{grid-area:add;width:auto}
+  .money{justify-content:flex-start}
+  .money .fld{max-width:none}
+  .fld,.addin,.btn{height:44px}
+  .addin{max-width:none}
+  .register{grid-template-columns:1fr 1fr}
+  .display{grid-column:1/-1}
+  .entry{grid-template-columns:minmax(0,1fr) auto}
+  .keys,.entry .inp.desc{grid-column:1/-1}
+  .ledger tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"desc desc del" "date ty amt";gap:6px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--rule)}
+  .ledger tr:first-child{border-top:0}
+  .ledger td.desc{grid-area:desc;padding:0}
+  .ledger td.d{grid-area:date;width:auto}
+  .ledger td.ty{grid-area:ty;width:auto}
+  .ledger td.amt{grid-area:amt;width:auto}
+  .ledger td.del{grid-area:del;width:auto}
+}
+@media (prefers-reduced-motion: reduce){
+  .flash{animation:none;background:var(--in-soft)}
+}
+.pad{display:grid;gap:12px;padding:20px}
+.pad h2{margin:10px 0 0;font:700 20px var(--font-display)}
+.pad h2:first-child{margin-top:0}
+.pad p{margin:0;color:var(--muted)}
+.pad .btn{justify-self:start}
+textarea.inp{height:auto;padding:10px 12px;font:400 13px/1.4 var(--font-figure);resize:vertical}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="tabs" role="tablist" aria-label="Tables">
+    <button class="tab" role="tab" id="tab-framarina" aria-controls="panel-framarina" aria-selected="true" type="button">Framarina</button>
+    <button class="tab" role="tab" id="tab-blagajna" aria-controls="panel-blagajna" aria-selected="false" tabindex="-1" type="button">Blagajna</button>
+    <button class="tab" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1" type="button">Backup</button>
+  </div>
+  <span class="status" id="status" data-s="loading" role="status" aria-live="polite">Loading…</span>
+</header>
+
+<main>
+  <section id="panel-framarina" role="tabpanel" aria-labelledby="tab-framarina">
+    <div class="panel-head">
+      <div>
+        <h1>Framarina</h1>
+        <p class="sub">20 people, each with an amount in euros. Money added with Add is also booked as income in Blagajna.</p>
+      </div>
+      <dl class="stats">
+        <div><dt>Total</dt><dd class="total" id="fram-total">0,00 €</dd></div>
+        <div><dt>People</dt><dd id="fram-count">0 of 20</dd></div>
+      </dl>
+    </div>
+    <div class="sheet">
+      <table class="grid members">
+        <caption class="sr">Framarina: 20 people and their amounts in euros</caption>
+        <thead>
+          <tr>
+            <th class="c-num" scope="col">#</th>
+            <th scope="col">First and last name</th>
+            <th class="r c-amt" scope="col">Amount</th>
+            <th class="c-add" scope="col">Add money</th>
+          </tr>
+        </thead>
+        <tbody id="members-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="panel-blagajna" role="tabpanel" aria-labelledby="tab-blagajna" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Blagajna</h1>
+        <p class="sub">Cash book: every income and expense on its own line. Payments added in Framarina show up here as income.</p>
+      </div>
+    </div>
+
+    <div class="register" role="group" aria-label="Totals">
+      <div class="display" id="display"><span class="lbl">Balance</span><output id="bal">0,00 €</output></div>
+      <div class="mini in"><span class="lbl">Income</span><b id="inc">0,00 €</b><small id="inc-fram" hidden></small></div>
+      <div class="mini out"><span class="lbl">Expenses</span><b id="exp">0,00 €</b></div>
+    </div>
+
+    <form class="entry" id="entry" novalidate>
+      <div class="keys" role="radiogroup" aria-label="Entry type">
+        <input type="radio" name="kind" id="k-in" value="income" checked><label for="k-in">+ Income</label>
+        <input type="radio" name="kind" id="k-out" value="expense"><label for="k-out">&minus; Expense</label>
+      </div>
+      <input class="inp desc" id="desc" type="text" maxlength="120" autocomplete="off" placeholder="Description" aria-label="Description">
+      <div class="money">
+        <input class="inp num" id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Amount in euros">
+        <span class="cur" aria-hidden="true">€</span>
+      </div>
+      <button class="btn solid" id="entry-btn" type="submit">Add income</button>
+    </form>
+    <p class="msg" id="entry-msg" role="alert"></p>
+
+    <div class="sheet">
+      <table class="grid ledger" id="ledger-table" hidden>
+        <caption class="sr">Blagajna entries, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col">Type</th>
+            <th class="r" scope="col">Amount</th>
+            <th scope="col"><span class="sr">Delete</span></th>
+          </tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+      <div class="empty" id="ledger-empty"><b>Loading entries…</b><span></span></div>
+    </div>
+    <p class="count" id="ledger-count"></p>
+  </section>
+
+  <section id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" hidden>
+    <div class="panel-head"><div><h1>Backup</h1><p class="sub">Your data lives only on this phone. Copy a backup now and then and keep it somewhere safe.</p></div></div>
+    <div class="sheet pad">
+      <h2>Copy backup</h2>
+      <p id="bk-last"></p>
+      <button class="btn solid" id="bk-copy" type="button">Copy backup</button>
+      <textarea class="inp" id="bk-text" rows="6" readonly hidden aria-label="Backup text"></textarea>
+      <h2>Restore</h2>
+      <p>Paste a backup below. Restoring replaces everything in the app.</p>
+      <textarea class="inp" id="bk-paste" rows="6" placeholder="Paste backup here" aria-label="Paste backup here"></textarea>
+      <button class="btn tint" id="bk-restore" type="button">Restore</button>
+      <p class="msg" id="bk-msg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script>
+(() => {
+'use strict';
+const SLOTS = 20;
+const MAX_CENTS = 999999999;
+const $ = (s, r = document) => r.querySelector(s);
+
+/* ---------- money: stored as whole cents, shown the Croatian way (12,50 €) ---------- */
+const EUR = new Intl.NumberFormat('hr-HR', { style: 'currency', currency: 'EUR' });
+const NUM = new Intl.NumberFormat('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const money = c => EUR.format(c / 100);
+const plain = c => NUM.format(c / 100);
+const clampCents = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_CENTS) : 0; };
+
+// Accepts 12,5  12.50  1.234,50  1,234.50  € 12 ... returns whole cents or null.
+function parseMoney(raw) {
+  let s = String(raw == null ? '' : raw).replace(/\u00a0|\s|€|eur/gi, '').replace(/^\+/, '');
+  if (!s || !/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+  const iDot = s.lastIndexOf('.'), iCom = s.lastIndexOf(',');
+  let dec = -1;
+  if (iDot > -1 && iCom > -1) dec = Math.max(iDot, iCom);
+  else if (iDot > -1 || iCom > -1) {
+    const i = Math.max(iDot, iCom), ch = s[i];
+    const many = s.split(ch).length - 1 > 1;
+    const tail = s.length - i - 1;
+    if (!many && tail !== 3) dec = i;
+    else if (!many && s.slice(0, i) === '0') return null;
+  }
+  const whole = (dec > -1 ? s.slice(0, dec) : s).replace(/[.,]/g, '');
+  const frac = dec > -1 ? s.slice(dec + 1) : '';
+  if (!/^\d*$/.test(whole) || !/^\d{0,2}$/.test(frac)) return null;
+  const cents = parseInt(whole || '0', 10) * 100 + parseInt((frac + '00').slice(0, 2), 10);
+  return Number.isFinite(cents) && cents <= MAX_CENTS ? cents : null;
+}
+
+/* ---------- storage backends ---------- */
+const slotId = n => 'm' + String(n).padStart(2, '0');
+const newId = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
+// Fallback: this browser only
+function localBackend() {
+  const KEY = 'framarina-blagajna-v1';
+  let data = { members: {}, ledger: {} };
+  const be = { kind: 'local', persistent: true };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const d = JSON.parse(raw); if (d && typeof d === 'object') data = { members: d.members || {}, ledger: d.ledger || {} }; }
+  } catch (e) { be.persistent = false; }
+  const store = () => { if (!be.persistent) return; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { be.persistent = false; } };
+  let h = null;
+  const list = o => Object.keys(o).map(id => ({ ...o[id], id }));
+  const emitM = () => h && h.members(list(data.members), { fromCache: false });
+  const emitL = () => h && h.ledger(list(data.ledger), { fromCache: false });
+  be.setMember = async (slot, body) => { data.members[slotId(slot)] = body; store(); emitM(); };
+  be.addEntry = async body => { const id = newId(); data.ledger[id] = body; store(); emitL(); return id; };
+  be.removeEntry = async id => { delete data.ledger[id]; store(); emitL(); };
+  be.exportData = () => JSON.stringify({ app: 'framarina-blagajna', version: 1, members: data.members, ledger: data.ledger });
+  be.importData = obj => { data = { members: obj.members, ledger: obj.ledger }; store(); emitM(); emitL(); };
+  be.subscribe = handlers => { h = handlers; emitM(); emitL(); return () => { h = null; }; };
+  return be;
+}
+
+/* ---------- state ---------- */
+const members = Array.from({ length: SLOTS }, () => ({ name: '', cents: 0 }));
+let ledger = [];
+let backend = null;
+let readOnly = false;
+const loaded = { members: false, ledger: false };
+const dirty = new Set(), inflight = new Set(), timers = new Map();
+let pendingBook = 0;
+const busy = n => dirty.has(n) || inflight.has(n) || timers.has(n);
+const tableLocked = () => !backend || readOnly || !loaded.members;
+const entryLocked = () => !backend || readOnly;
+
+/* ---------- status line and toast ---------- */
+const statusEl = $('#status');
+const STATUS = {
+  loading: 'Loading…', saved: 'All changes saved', saving: 'Saving…',
+  error: "Couldn't save. Check your connection.", local: 'Saved on this device',
+  memory: 'Not saved: storage is unavailable', readonly: 'View only', slow: "Can't reach saved data yet"
+};
+const DOT = { loading: 'loading', saving: 'saving', saved: 'saved', error: 'error', memory: 'error', slow: 'error', local: 'saved', readonly: 'idle' };
+let statusKey = 'loading';
+function setStatus(k) { statusKey = k; statusEl.dataset.s = DOT[k]; statusEl.textContent = STATUS[k]; }
+function savedState() {
+  if (readOnly) return 'readonly';
+  if (backend && backend.kind === 'local') return backend.persistent ? 'local' : 'memory';
+  return 'saved';
+}
+let toastTimer = 0;
+function toast(text, isErr, action) {
+  const t = $('#toast');
+  t.replaceChildren(document.createTextNode(text));
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-btn'; b.textContent = action.label;
+    b.addEventListener('click', () => { t.hidden = true; clearTimeout(toastTimer); action.run(); });
+    t.append(b);
+  }
+  t.classList.toggle('err', !!isErr); t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? 9000 : isErr ? 4500 : 2600);
+}
+function flashEl(el) {
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1300);
+}
+
+/* ---------- Framarina: 20 rows, built once, patched in place ---------- */
+const rows = [];
+function buildMembers() {
+  const frag = document.createDocumentFragment();
+  for (let n = 1; n <= SLOTS; n++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="c-num">' + n + '</td>' +
+      '<td class="c-name"><input class="fld name" id="m' + n + '-name" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="First and last name" aria-label="Person ' + n + ': first and last name"></td>' +
+      '<td class="c-amt"><div class="money"><input class="fld amt" id="m' + n + '-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Person ' + n + ': amount in euros"><span class="cur" aria-hidden="true">€</span></div></td>' +
+      '<td class="c-add"><form class="add" novalidate><input class="addin" id="m' + n + '-add" type="text" inputmode="decimal" autocomplete="off" placeholder="+ 0,00" aria-label="Person ' + n + ': money to add, in euros"><button class="btn tint" id="m' + n + '-addbtn" type="submit">Add</button></form></td>';
+    const r = {
+      n, tr, shown: null,
+      name: tr.querySelector('.name'), amt: tr.querySelector('.amt'), money: tr.querySelector('.money'),
+      form: tr.querySelector('.add'), addin: tr.querySelector('.addin')
+    };
+    wireRow(r);
+    rows.push(r);
+    frag.appendChild(tr);
+  }
+  $('#members-body').appendChild(frag);
+}
+
+function wireRow(r) {
+  const i = r.n - 1;
+  r.name.addEventListener('input', () => { members[i].name = r.name.value; later(r.n, 700); paintTotals(); });
+  r.name.addEventListener('blur', () => { if (timers.has(r.n)) save(r.n); });
+  r.name.addEventListener('keydown', e => { if (e.key === 'Enter') r.name.blur(); });
+
+  r.amt.addEventListener('change', () => {
+    const v = r.amt.value.trim();
+    const c = v === '' ? 0 : parseMoney(v);
+    if (c === null) {
+      r.amt.setAttribute('aria-invalid', 'true');
+      toast('Enter an amount like 12,50.', true);
+      r.amt.value = members[i].cents ? plain(members[i].cents) : '';
+      setTimeout(() => r.amt.removeAttribute('aria-invalid'), 1800);
+      return;
+    }
+    r.amt.removeAttribute('aria-invalid');
+    if (c !== members[i].cents) { members[i].cents = c; save(r.n); }
+    r.shown = c;
+    r.amt.value = c ? plain(c) : '';
+    paintTotals();
+  });
+  r.amt.addEventListener('keydown', e => { if (e.key === 'Enter') r.amt.blur(); });
+
+  r.addin.addEventListener('input', () => r.addin.removeAttribute('aria-invalid'));
+  r.form.addEventListener('submit', e => { e.preventDefault(); addMoney(r); });
+}
+
+function addMoney(r) {
+  if (tableLocked()) return;
+  const i = r.n - 1;
+  const c = parseMoney(r.addin.value);
+  if (c === null || c < 1) {
+    r.addin.setAttribute('aria-invalid', 'true');
+    toast('Enter an amount above 0, for example 12,50.', true);
+    r.addin.focus();
+    return;
+  }
+  const next = members[i].cents + c;
+  if (next > MAX_CENTS) { toast('That amount is too large.', true); return; }
+  members[i].cents = next;
+  r.addin.value = '';
+  r.addin.removeAttribute('aria-invalid');
+  paintMembers();
+  save(r.n);
+  // The payment is also booked as income in Blagajna, so the cash book stays complete.
+  const who = members[i].name.trim() || 'person ' + r.n;
+  const u = { n: r.n, c };
+  pendingBook++;
+  u.entryP = tryWrite(() => backend.addEntry({ kind: 'income', desc: 'Framarina: ' + who, cents: c, at: Date.now(), src: 'framarina', slot: r.n }))
+    .catch(e => { bookFailed(e); return null; })
+    .finally(() => { pendingBook--; settle(); });
+  toast('Added ' + money(c) + ' to ' + who + ' and booked it in Blagajna.', false, { label: 'Undo', run: () => undoAdd(u) });
+}
+function bookFailed(e) {
+  if (e && e.code === 'invalid_argument') { writeFailed(e); return; }
+  setStatus('error');
+  toast("Saved in Framarina, but couldn't book it in Blagajna. Add it there as income.", true);
+}
+async function undoAdd(u) {
+  if (tableLocked()) return;
+  const m = members[u.n - 1];
+  m.cents = Math.max(0, m.cents - u.c);
+  paintMembers(); save(u.n);
+  const id = await u.entryP;
+  if (id) {
+    try { await tryWrite(() => backend.removeEntry(id)); }
+    catch (e) { writeFailed(e); return; }
+  }
+  toast('Undone.');
+}
+
+function paintTotals() {
+  let total = 0, count = 0;
+  for (const m of members) { total += m.cents; if (m.name.trim()) count++; }
+  $('#fram-total').textContent = money(total);
+  $('#fram-count').textContent = count + ' of ' + SLOTS;
+}
+
+function paintMembers() {
+  rows.forEach((r, i) => {
+    const m = members[i];
+    if (document.activeElement !== r.name && r.name.value !== m.name) r.name.value = m.name;
+    const shown = m.cents ? plain(m.cents) : '';
+    if (document.activeElement !== r.amt && r.amt.value !== shown) r.amt.value = shown;
+    if (loaded.members) {
+      if (r.shown !== null && r.shown !== m.cents && document.activeElement !== r.amt) flashEl(r.amt);
+      r.shown = m.cents;
+    }
+  });
+  paintTotals();
+}
+
+/* ---------- saving ---------- */
+const later = (n, ms) => { clearTimeout(timers.get(n)); timers.set(n, setTimeout(() => save(n), ms)); };
+function save(n) {
+  clearTimeout(timers.get(n)); timers.delete(n);
+  if (tableLocked()) return;
+  dirty.add(n);
+  if (!inflight.has(n)) flush(n);
+}
+async function tryWrite(fn) {
+  try { return await fn(); }
+  catch (e) {
+    if (e && e.code === 'unavailable') {
+      await new Promise(res => setTimeout(res, 800 + Math.random() * 800));
+      return await fn();
+    }
+    throw e;
+  }
+}
+async function flush(n) {
+  inflight.add(n); setStatus('saving');
+  let ok = true;
+  try {
+    while (dirty.has(n)) {
+      dirty.delete(n);
+      const m = members[n - 1];
+      await tryWrite(() => backend.setMember(n, { slot: n, name: m.name.trim(), cents: m.cents, at: Date.now() }));
+    }
+  } catch (e) { ok = false; writeFailed(e); }
+  inflight.delete(n);
+  if (ok) settle();
+}
+function settle() {
+  if (!pendingBook && !inflight.size && !dirty.size && !timers.size && statusKey === 'saving') setStatus(savedState());
+}
+function writeFailed(e) {
+  if (e && e.code === 'invalid_argument') {
+    readOnly = true; applyLock(); setStatus('readonly');
+    toast('This page is view only for you, so changes are not saved.', true);
+  } else if (e && e.code === 'quota_exceeded') {
+    setStatus('error'); toast('The storage limit is full. Delete some entries and try again.', true);
+  } else {
+    setStatus('error'); toast("Couldn't save. Check your connection and try again.", true);
+  }
+}
+function flushAll() { for (const n of [...timers.keys()]) save(n); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); });
+addEventListener('pagehide', flushAll);
+
+/* ---------- incoming data ---------- */
+function onMembers(list, meta) {
+  const seen = new Set();
+  for (const d of list) {
+    const id = String(d.id);
+    const n = id[0] === 'm' ? parseInt(id.slice(1), 10) : NaN;
+    if (!(n >= 1 && n <= SLOTS)) continue;
+    seen.add(n);
+    if (busy(n)) continue;
+    members[n - 1] = { name: String(d.name || '').slice(0, 60), cents: clampCents(d.cents) };
+  }
+  for (let n = 1; n <= SLOTS; n++) if (!seen.has(n) && !busy(n)) members[n - 1] = { name: '', cents: 0 };
+  if ((!meta || meta.fromCache === false) && !loaded.members) {
+    loaded.members = true;
+    clearTimeout(loadTimer);
+    if (statusKey === 'loading' || statusKey === 'slow') setStatus(savedState());
+    applyLock();
+  }
+  paintMembers();
+}
+function onLedger(list, meta) {
+  ledger = list.map(d => ({
+    id: String(d.id), kind: d.kind === 'expense' ? 'expense' : 'income',
+    desc: String(d.desc || '').slice(0, 120), cents: clampCents(d.cents), at: Number(d.at) || 0,
+    src: d.src === 'framarina' ? 'framarina' : ''
+  }));
+  ledger.sort((a, b) => (b.at - a.at) || (a.id < b.id ? 1 : -1));
+  if (!meta || meta.fromCache === false) loaded.ledger = true;
+  paintLedger();
+}
+function onSubError() {
+  loaded.members = false; applyLock(); setStatus('slow');
+  toast('The saved data is not reachable right now. Reload the page to try again.', true);
+}
+
+/* ---------- Blagajna ---------- */
+let confirmId = null, confirmBtn = null, confirmTimer = 0;
+function paintDel(b, e, on) {
+  b.classList.toggle('confirm', on);
+  b.textContent = on ? 'Delete?' : 'Delete';
+  b.setAttribute('aria-label', (on ? 'Confirm delete: ' : 'Delete entry: ') + e.desc);
+}
+function resetConfirm() {
+  clearTimeout(confirmTimer);
+  if (confirmBtn && confirmBtn.isConnected) paintDel(confirmBtn, confirmBtn._entry, false);
+  confirmId = null; confirmBtn = null;
+}
+function delButton(e) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'x'; b._entry = e;
+  b.disabled = entryLocked();
+  paintDel(b, e, confirmId === e.id);
+  if (confirmId === e.id) confirmBtn = b;
+  b.addEventListener('click', () => {
+    if (confirmId === e.id) { resetConfirm(); removeEntry(e); return; }
+    resetConfirm();
+    confirmId = e.id; confirmBtn = b; paintDel(b, e, true);
+    confirmTimer = setTimeout(resetConfirm, 3500);
+  });
+  return b;
+}
+async function removeEntry(e) {
+  if (entryLocked()) return;
+  setStatus('saving');
+  try { await tryWrite(() => backend.removeEntry(e.id)); setStatus(savedState()); toast('Entry deleted.'); }
+  catch (err) { writeFailed(err); }
+}
+function td(cls, text) { const c = document.createElement('td'); c.className = cls; c.textContent = text; return c; }
+
+function paintLedger() {
+  let inc = 0, exp = 0, fram = 0;
+  const frag = document.createDocumentFragment();
+  for (const e of ledger) {
+    const isIn = e.kind === 'income';
+    if (isIn) inc += e.cents; else exp += e.cents;
+    if (isIn && e.src === 'framarina') fram += e.cents;
+    const tr = document.createElement('tr');
+    const tType = document.createElement('td'); tType.className = 'ty';
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + (isIn ? 'in' : 'out'); tag.textContent = isIn ? 'Income' : 'Expense';
+    tType.appendChild(tag);
+    const tDel = document.createElement('td'); tDel.className = 'del'; tDel.appendChild(delButton(e));
+    tr.append(
+      td('d', e.at ? DATE.format(new Date(e.at)) : ''),
+      td('desc', e.desc), tType,
+      td('amt ' + (isIn ? 'in' : 'out'), (isIn ? '+' : '\u2212') + money(e.cents)),
+      tDel
+    );
+    frag.appendChild(tr);
+  }
+  $('#ledger-body').replaceChildren(frag);
+  const bal = inc - exp;
+  $('#inc').textContent = money(inc);
+  $('#inc-fram').hidden = fram === 0;
+  $('#inc-fram').textContent = 'incl. ' + money(fram) + ' from Framarina';
+  $('#exp').textContent = money(exp);
+  $('#bal').textContent = (bal < 0 ? '\u2212' : '') + money(Math.abs(bal));
+  $('#display').classList.toggle('neg', bal < 0);
+  const none = ledger.length === 0, box = $('#ledger-empty');
+  $('#ledger-table').hidden = none;
+  box.hidden = !none;
+  if (none) {
+    box.firstElementChild.textContent = loaded.ledger ? 'No entries yet' : 'Loading entries…';
+    box.lastElementChild.textContent = loaded.ledger ? 'Choose income or expense, write what it was for, enter the amount and press the button.' : '';
+  }
+  $('#ledger-count').textContent = none ? '' : ledger.length + (ledger.length === 1 ? ' entry' : ' entries');
+}
+
+document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', () => {
+  $('#entry-btn').textContent = $('#k-out').checked ? 'Add expense' : 'Add income';
+}));
+['#desc', '#amount'].forEach(s => $(s).addEventListener('input', () => { $(s).removeAttribute('aria-invalid'); $('#entry-msg').textContent = ''; }));
+
+$('#entry').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (entryLocked()) return;
+  const dEl = $('#desc'), aEl = $('#amount'), msg = $('#entry-msg');
+  const kind = $('#k-out').checked ? 'expense' : 'income';
+  const desc = dEl.value.trim();
+  const c = parseMoney(aEl.value);
+  msg.textContent = '';
+  if (!desc) { msg.textContent = 'Write a short description first.'; dEl.setAttribute('aria-invalid', 'true'); dEl.focus(); return; }
+  if (c === null || c < 1) { msg.textContent = 'Enter an amount above 0, for example 12,50.'; aEl.setAttribute('aria-invalid', 'true'); aEl.focus(); return; }
+  const kept = { d: dEl.value, a: aEl.value };
+  dEl.value = ''; aEl.value = ''; dEl.focus();
+  setStatus('saving');
+  try {
+    await tryWrite(() => backend.addEntry({ kind, desc: desc.slice(0, 120), cents: c, at: Date.now() }));
+    setStatus(savedState());
+    toast((kind === 'income' ? 'Income of ' : 'Expense of ') + money(c) + ' added.');
+  } catch (err) {
+    dEl.value = kept.d; aEl.value = kept.a;
+    writeFailed(err);
+  }
+});
+
+/* ---------- tabs (route on the hash) ---------- */
+const TABS = ['framarina', 'blagajna', 'backup'];
+const fromHash = () => (location.hash || '').replace('#', '');
+function show(name) {
+  if (!TABS.includes(name)) name = TABS[0];
+  TABS.forEach(t => {
+    const on = t === name;
+    $('#tab-' + t).setAttribute('aria-selected', String(on));
+    $('#tab-' + t).tabIndex = on ? 0 : -1;
+    $('#panel-' + t).hidden = !on;
+  });
+}
+function go(name) { show(name); try { if (fromHash() !== name) location.hash = name; } catch (e) { /* hash not available */ } }
+TABS.forEach(t => $('#tab-' + t).addEventListener('click', () => go(t)));
+$('.tabs').addEventListener('keydown', e => {
+  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+  if (!keys.includes(e.key)) return;
+  const cur = TABS.findIndex(t => $('#tab-' + t).getAttribute('aria-selected') === 'true');
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1
+    : (cur + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+  go(TABS[next]); $('#tab-' + TABS[next]).focus(); e.preventDefault();
+});
+addEventListener('hashchange', () => show(fromHash()));
+
+/* ---------- lock state of the controls ---------- */
+function applyLock() {
+  const tl = tableLocked();
+  document.querySelectorAll('#members-body .fld, #members-body .addin').forEach(i => { i.readOnly = tl; });
+  document.querySelectorAll('#members-body .add button').forEach(b => { b.disabled = tl; });
+  const el = entryLocked();
+  for (const c of $('#entry').elements) c.disabled = el;
+  paintLedger();
+}
+
+/* ---------- start ---------- */
+let loadTimer = 0;
+const within = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+async function init() {
+  backend = localBackend();
+  applyLock();
+  backend.subscribe({ members: onMembers, ledger: onLedger, error: onSubError });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
+}
+
+/* ---------- backup ---------- */
+const LAST = 'framarina-blagajna-last-backup';
+function showLast() {
+  let t = 'No backup copied yet.';
+  try { const v = localStorage.getItem(LAST); if (v) t = 'Last backup copied: ' + DATE.format(new Date(+v)); } catch (e) { /* storage blocked */ }
+  $('#bk-last').textContent = t;
+}
+$('#bk-copy').addEventListener('click', async () => {
+  const text = backend.exportData(), box = $('#bk-text');
+  box.value = text; box.hidden = false;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { box.focus(); box.select(); }
+  if (ok) { try { localStorage.setItem(LAST, String(Date.now())); } catch (e) { /* ignore */ } showLast(); }
+  $('#bk-msg').textContent = ok ? 'Backup copied. Paste it into a note or a message to yourself.' : 'Could not copy automatically. The text is selected: copy it by hand and keep it somewhere safe.';
+});
+let armed = false, armTimer = 0;
+$('#bk-restore').addEventListener('click', () => {
+  const btn = $('#bk-restore'), msg = $('#bk-msg');
+  const reset = () => { armed = false; btn.textContent = 'Restore'; };
+  let obj = null;
+  try { obj = JSON.parse($('#bk-paste').value.trim()); } catch (e) { obj = null; }
+  if (!obj || obj.app !== 'framarina-blagajna' || !obj.members || !obj.ledger || Array.isArray(obj.members) || Array.isArray(obj.ledger) || typeof obj.members !== 'object' || typeof obj.ledger !== 'object') {
+    msg.textContent = 'That is not a backup from this app. Paste the whole backup text.'; return;
+  }
+  if (!armed) { armed = true; btn.textContent = 'Replace all data?'; msg.textContent = 'This replaces everything in the app with the backup. Press again to confirm.'; armTimer = setTimeout(reset, 6000); return; }
+  clearTimeout(armTimer); reset();
+  backend.importData(obj); $('#bk-paste').value = ''; msg.textContent = 'Backup restored.';
+});
+showLast();
+
+buildMembers();
+show(fromHash());
+paintMembers();
+paintLedger();
+applyLock();
+init();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+</script>
+</body>
+</html>
